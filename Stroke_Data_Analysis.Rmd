@@ -1,0 +1,2684 @@
+---
+title: 'Stroke Dataset: Data Preprocessing and Exploratory Data Analysis'
+author: "Haya Albhaisi - 202517098"
+date: "2026-12-16"
+output: html_document
+---
+# 1. Introduction
+
+In this assignment, I selected the Stroke Prediction Dataset
+from Kaggle. The dataset contains health and demographic
+information, including age, gender, BMI, glucose level,
+and smoking status.
+
+The main objective is to identify data quality problems,
+apply data preprocessing techniques, and explore the data
+using descriptive statistics and visualizations in R.
+
+# 2. Data Importing and Initial Exploration
+
+## 2.1 Importing the Dataset
+
+```{r}
+library(tidyverse)
+
+data <- read.csv(
+  "/Users/hayaalbuhaisi/Desktop/NSAUG/Haya_Albhaisi/healthcare-dataset-stroke-data.csv",
+  na.strings = c("", "NA", "N/A")
+)
+
+head(data)
+```
+
+## 2.2 Exploring the Dataset
+
+```{r}
+head(data)
+dim(data)
+names(data)
+str(data)
+summary(data)
+```
+The dataset contains 5,110 observations and 12 variables, including numerical and categorical data. The average age is 43.23 years, and the average BMI is 28.89. The initial exploration shows that the BMI variable contains 201 missing values. Some numerical variables also have high maximum values that need further investigation. These results help identify the main data quality issues before preprocessing.
+
+
+**R Code Explanation**
+
+- `library(tidyverse)` loads the packages needed for data manipulation and visualization.
+- `read.csv()` imports the CSV dataset, while `na.strings` identifies values that should be treated as missing.
+- `head()` displays the first six observations.
+- `dim()` returns the number of rows and columns.
+- `names()` displays the variable names.
+- `str()` shows the structure and data types of the variables.
+- `summary()` provides descriptive statistics and information about the dataset.
+
+
+
+# 3. Missing Values Detection
+
+Missing values can affect the quality and accuracy of data
+analysis. In this section, I check the dataset to identify
+variables that contain missing values.
+
+## 3.1 Detecting and Counting Missing Values
+
+```{r}
+missing_count <- colSums(is.na(data))
+print(missing_count)
+
+total_missing <- sum(is.na(data))
+print(total_missing)
+```
+
+## 3.2 Missing Values Percentage
+
+```{r}
+missing_percentage <- round(
+  colMeans(is.na(data)) * 100, 2
+)
+
+missing_summary <- data.frame(
+  Variable = names(data),
+  Missing_Count = missing_count,
+  Missing_Percentage = missing_percentage
+)
+
+print(missing_summary)
+```
+
+## 3.3 Checking Unknown Values
+
+```{r}
+table(data$smoking_status)
+
+sum(data$smoking_status == "Unknown", na.rm = TRUE)
+```
+
+## 3.4 Missing Values Visualization
+
+```{r}
+ggplot(missing_summary,
+       aes(x = Variable, y = Missing_Count)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Missing Values by Variable",
+       x = "Variables",
+       y = "Number of Missing Values") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(
+    angle = 45, hjust = 1
+  ))
+```
+## 3.5 Results and Interpretation
+
+The missing value analysis shows that BMI is the only variable with explicit missing values. It contains 201 missing values, representing 3.93% of the total observations. All other variables have no explicit missing values.
+
+The bar chart clearly shows that the missing values are concentrated in the BMI variable.
+
+However, further investigation of the smoking status variable revealed 1,544 records labeled as "Unknown", representing 30.22% of the dataset. Although these values are not recognized as NA in R, they represent unavailable information about smoking status and require careful consideration during data preprocessing.
+
+
+**R Code Explanation**
+
+- `is.na()` identifies missing values in the dataset.
+- `colSums()` counts the missing values in each column, while `sum()` calculates the total number of missing values.
+- `colMeans()` calculates the proportion of missing values in each variable, which is multiplied by 100 to obtain percentages.
+- `round()` rounds the results to the required number of decimal places.
+- `data.frame()` creates a summary table.
+- `table()` displays the frequency of each smoking status category.
+- `ggplot()` and `geom_col()` create a bar chart showing the number of missing values in each variable.
+
+
+
+# 4. Missing Values Treatment
+
+Missing values can be handled using different imputation
+methods. In this section, mean, median, and mode imputation
+are applied and evaluated to determine suitable treatments
+for the dataset.
+
+## 4.1 Mean Imputation
+
+Mean imputation replaces missing numerical values with
+the average of the available observations.
+
+```{r}
+data_mean <- data
+
+mean_bmi <- mean(data$bmi, na.rm = TRUE)
+print(mean_bmi)
+
+data_mean$bmi[is.na(data_mean$bmi)] <- mean_bmi
+
+sum(is.na(data_mean$bmi))
+summary(data_mean$bmi)
+```
+
+## 4.2 Median Imputation
+
+Median imputation replaces missing numerical values with
+the median of the available observations. This method is
+less sensitive to extreme values than mean imputation.
+
+```{r}
+data_median <- data
+
+median_bmi <- median(data$bmi, na.rm = TRUE)
+print(median_bmi)
+
+data_median$bmi[is.na(data_median$bmi)] <- median_bmi
+
+sum(is.na(data_median$bmi))
+summary(data_median$bmi)
+```
+
+## 4.3 Mode Imputation
+
+Mode imputation replaces missing categorical values with
+the most frequently occurring category.
+
+In this example, "Unknown" values in smoking status are
+treated as missing information in a separate experimental
+copy of the dataset.
+
+```{r}
+data_mode <- data
+
+data_mode$smoking_status[
+  data_mode$smoking_status == "Unknown"
+] <- NA
+
+get_mode <- function(x) {
+  x <- x[!is.na(x)]
+  frequencies <- table(x)
+  names(frequencies)[which.max(frequencies)]
+}
+
+mode_smoking <- get_mode(data_mode$smoking_status)
+print(mode_smoking)
+
+data_mode$smoking_status[
+  is.na(data_mode$smoking_status)
+] <- mode_smoking
+
+table(data_mode$smoking_status)
+
+sum(is.na(data_mode$smoking_status))
+```
+
+## 4.4 Comparison of Imputation Methods
+
+```{r}
+comparison <- data.frame(
+  Method = c("Original", "Mean Imputation",
+             "Median Imputation"),
+
+  Missing_Values = c(
+    sum(is.na(data$bmi)),
+    sum(is.na(data_mean$bmi)),
+    sum(is.na(data_median$bmi))
+  ),
+
+  Mean = c(
+    mean(data$bmi, na.rm = TRUE),
+    mean(data_mean$bmi),
+    mean(data_median$bmi)
+  ),
+
+  Median = c(
+    median(data$bmi, na.rm = TRUE),
+    median(data_mean$bmi),
+    median(data_median$bmi)
+  ),
+
+  SD = c(
+    sd(data$bmi, na.rm = TRUE),
+    sd(data_mean$bmi),
+    sd(data_median$bmi)
+  )
+)
+
+print(comparison)
+```
+
+## 4.5 Visualization of Imputation Results
+
+```{r}
+bmi_comparison <- data.frame(
+  BMI = c(
+    data$bmi,
+    data_mean$bmi,
+    data_median$bmi
+  ),
+
+  Method = rep(
+    c("Original", "Mean Imputation",
+      "Median Imputation"),
+    each = nrow(data)
+  )
+)
+
+bmi_comparison$Method <- factor(
+  bmi_comparison$Method,
+  levels = c(
+    "Original",
+    "Mean Imputation",
+    "Median Imputation"
+  )
+)
+
+ggplot(bmi_comparison, aes(x = BMI)) +
+  geom_histogram(
+    binwidth = 2,
+    fill = "steelblue",
+    color = "black",
+    na.rm = TRUE
+  ) +
+  facet_wrap(~ Method, ncol = 1) +
+  labs(
+    title = "BMI Distribution Before and After Imputation",
+    x = "BMI",
+    y = "Frequency"
+  ) +
+  theme_minimal()
+```
+## 4.6 Results and Interpretation
+
+Both mean and median imputation successfully replaced the 201 missing BMI values. Mean imputation preserved the original mean of 28.89324, while median imputation preserved the original median of 28.10.
+
+The standard deviation decreased slightly after applying both methods because the missing values were replaced with a constant value. The histograms also show an increase in frequency around the center of the distribution after imputation.
+
+Since the BMI distribution is right-skewed and contains extreme values, median imputation was selected because it is less sensitive to extreme observations.
+
+For smoking status, mode imputation increased the number of records classified as "never smoked" from 1,892 to 3,436. This could introduce bias and misrepresent the original smoking status distribution. Therefore, the "Unknown" category was retained in the final dataset.
+
+## 4.7 Final Dataset After Missing Value Treatment
+
+Based on the comparison, median imputation was selected
+for BMI, while the original smoking status categories
+were retained.
+
+```{r}
+data_clean <- data_median
+
+colSums(is.na(data_clean))
+dim(data_clean)
+summary(data_clean$bmi)
+table(data_clean$smoking_status)
+```
+**R Code Explanation**
+
+- `mean()` and `median()` calculate replacement values for missing BMI observations.
+- `na.rm = TRUE` excludes missing values from statistical calculations.
+- Logical indexing using `is.na()` replaces only the missing values.
+- The custom `get_mode()` function uses `table()` and `which.max()` to identify the most frequent category.
+- `sd()` calculates the standard deviation to compare the distributions before and after imputation.
+- `rep()` creates labels for the different imputation methods, while `factor()` controls their order.
+- `geom_histogram()` displays the BMI distributions, and `facet_wrap()` separates them by imputation method.
+- `data_clean <- data_median` selects the median-imputed dataset for further analysis.
+
+
+
+# 5. Duplicate Detection and Treatment
+
+Duplicate records may affect the accuracy of statistical
+analysis. In this section, the dataset is examined for
+duplicate rows, repeated patient IDs, and matching records
+with different IDs.
+
+## 5.1 Exact Duplicate Detection
+
+```{r}
+original_duplicates <- sum(duplicated(data))
+exact_duplicates <- sum(duplicated(data_clean))
+
+print(original_duplicates)
+print(exact_duplicates)
+
+data_clean[duplicated(data_clean), ]
+```
+
+## 5.2 Duplicate Patient IDs
+
+```{r}
+duplicate_ids <- sum(duplicated(data_clean$id))
+print(duplicate_ids)
+
+unique_ids <- length(unique(data_clean$id))
+print(unique_ids)
+
+data_clean[duplicated(data_clean$id), ]
+```
+
+## 5.3 Duplicate Detection Excluding ID
+
+```{r}
+original_without_id <- data %>%
+  select(-id)
+
+data_without_id <- data_clean %>%
+  select(-id)
+
+print(sum(duplicated(original_without_id)))
+
+duplicates_without_id <- sum(
+  duplicated(data_without_id)
+)
+
+print(duplicates_without_id)
+
+data_clean[
+  duplicated(data_without_id) |
+  duplicated(data_without_id, fromLast = TRUE),
+]
+```
+
+## 5.4 Duplicate Treatment
+
+Exact duplicate rows are removed if they exist.
+Records with different patient IDs are not automatically
+removed because they may represent different individuals.
+
+```{r}
+rows_before <- nrow(data_clean)
+
+data_clean <- data_clean[
+  !duplicated(data_clean), 
+]
+
+rows_after <- nrow(data_clean)
+
+duplicate_summary <- data.frame(
+  Rows_Before = rows_before,
+  Rows_After = rows_after,
+  Removed_Rows = rows_before - rows_after
+)
+
+print(duplicate_summary)
+print(sum(duplicated(data_clean)))
+```
+## 5.5 Results and Interpretation
+
+The duplicate detection process showed that there were no exact duplicate records in the original dataset or after missing value treatment. All 5,110 patient IDs were unique, and no duplicate records were found when the ID column was excluded from the comparison.
+
+Therefore, no records needed to be removed. The dataset retained its original size of 5,110 observations and 12 variables. These results indicate that no duplicate records were detected using the selected methods.
+
+**R Code Explanation**
+
+- `duplicated()` identifies repeated records and patient IDs.
+- `sum()` calculates the number of duplicates.
+- `unique()` retrieves unique patient IDs, and `length()` counts them.
+- `select(-id)` excludes the ID column to check for identical records based on the remaining variables.
+- `fromLast = TRUE` helps identify earlier occurrences of duplicated records.
+- Logical indexing with `!duplicated()` removes exact duplicate rows if they exist.
+- `nrow()` compares the number of observations before and after duplicate treatment.
+
+
+# 6. Outlier Detection
+
+Outliers are observations that differ significantly from
+most other values in a dataset. In this section, the IQR
+and Z-score methods are used to detect potential outliers
+in age, average glucose level, and BMI.
+
+## 6.1 Outlier Detection Using IQR
+
+The IQR method identifies potential outliers using the
+first and third quartiles and the interquartile range.
+
+```{r}
+numeric_vars <- c("age", "avg_glucose_level", "bmi")
+
+detect_iqr <- function(x) {
+  Q1 <- quantile(x, 0.25, na.rm = TRUE)
+  Q3 <- quantile(x, 0.75, na.rm = TRUE)
+
+  iqr_value <- IQR(x, na.rm = TRUE)
+
+  lower_bound <- Q1 - 1.5 * iqr_value
+  upper_bound <- Q3 + 1.5 * iqr_value
+
+  outliers <- x < lower_bound | x > upper_bound
+
+  return(data.frame(
+    Q1 = Q1,
+    Q3 = Q3,
+    IQR = iqr_value,
+    Lower_Bound = lower_bound,
+    Upper_Bound = upper_bound,
+    Outlier_Count = sum(outliers, na.rm = TRUE)
+  ))
+}
+
+iqr_results <- do.call(
+  rbind,
+  lapply(data_clean[numeric_vars], detect_iqr)
+)
+
+print(iqr_results)
+```
+
+## 6.2 Visualization Using Boxplots
+
+Boxplots are used to visualize the distribution of
+numerical variables and identify potential outliers.
+
+```{r}
+numeric_data <- data_clean %>%
+  select(all_of(numeric_vars)) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "Variable",
+    values_to = "Value"
+  )
+
+ggplot(numeric_data, aes(x = Variable, y = Value)) +
+  geom_boxplot(
+    fill = "steelblue",
+    outlier.color = "red",
+    outlier.size = 1.5
+  ) +
+  facet_wrap(~ Variable, scales = "free", ncol = 3) +
+  labs(
+    title = "Outlier Detection Using Boxplots",
+    x = "Variable",
+    y = "Value"
+  ) +
+  theme_minimal()
+```
+
+## 6.3 Outlier Detection Using Z-score
+
+The Z-score method measures how many standard deviations
+an observation is from the mean. Observations with an
+absolute Z-score greater than 3 are identified as
+potential outliers.
+
+```{r}
+detect_zscore <- function(x) {
+  mean_value <- mean(x, na.rm = TRUE)
+  sd_value <- sd(x, na.rm = TRUE)
+
+  z_scores <- (x - mean_value) / sd_value
+
+  outliers <- abs(z_scores) > 3
+
+  return(data.frame(
+    Mean = mean_value,
+    SD = sd_value,
+    Lower_Bound = mean_value - 3 * sd_value,
+    Upper_Bound = mean_value + 3 * sd_value,
+    Outlier_Count = sum(outliers, na.rm = TRUE)
+  ))
+}
+
+zscore_results <- do.call(
+  rbind,
+  lapply(data_clean[numeric_vars], detect_zscore)
+)
+
+print(zscore_results)
+```
+
+## 6.4 Comparison of Outlier Detection Methods
+
+```{r}
+outlier_comparison <- data.frame(
+  Variable = numeric_vars,
+  IQR_Outliers = iqr_results$Outlier_Count,
+  Zscore_Outliers = zscore_results$Outlier_Count
+)
+
+outlier_comparison$IQR_Percentage <- round(
+  outlier_comparison$IQR_Outliers / nrow(data_clean) * 100,
+  2
+)
+
+outlier_comparison$Zscore_Percentage <- round(
+  outlier_comparison$Zscore_Outliers / nrow(data_clean) * 100,
+  2
+)
+
+print(outlier_comparison)
+```
+
+## 6.5 Visualization of Outlier Detection Methods
+
+```{r}
+outlier_plot <- outlier_comparison %>%
+  select(Variable, IQR_Outliers, Zscore_Outliers) %>%
+  pivot_longer(
+    cols = -Variable,
+    names_to = "Method",
+    values_to = "Count"
+  )
+
+ggplot(outlier_plot,
+       aes(x = Variable, y = Count, fill = Method)) +
+  geom_col(position = "dodge") +
+  geom_text(
+    aes(label = Count),
+    position = position_dodge(width = 0.9),
+    vjust = -0.3
+  ) +
+  scale_fill_manual(
+    values = c("steelblue", "orange"),
+    labels = c("IQR", "Z-score")
+  ) +
+  labs(
+    title = "Comparison of Outlier Detection Methods",
+    x = "Variable",
+    y = "Number of Outliers",
+    fill = "Method"
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.1))
+  ) +
+  theme_minimal()
+```
+## 6.6 Results and Interpretation
+
+The IQR and Z-score methods were applied to detect potential outliers in age, average glucose level, and BMI.
+
+The IQR method detected 627 outliers in average glucose level and 126 outliers in BMI, while the Z-score method detected 49 and 59 outliers, respectively. Neither method detected outliers in the age variable.
+
+The difference between the two methods is related to how their thresholds are calculated. The IQR method uses quartiles, while the Z-score method depends on the mean and standard deviation.
+
+The boxplots also show that most potential outliers are concentrated in the upper ranges of average glucose level and BMI.
+
+Since this dataset contains health-related information, extreme values may represent actual patient conditions rather than data entry errors. Therefore, these observations should be treated carefully rather than automatically removed.
+
+
+**R Code Explanation**
+
+- `quantile()` calculates the first and third quartiles, while `IQR()` calculates the interquartile range.
+- The custom `detect_iqr()` function calculates the lower and upper boundaries and counts observations outside them.
+- The custom `detect_zscore()` function uses `mean()` and `sd()` to calculate Z-scores.
+- `abs()` identifies observations with absolute Z-scores greater than three.
+- `lapply()` applies the detection functions to the selected numerical variables.
+- `do.call()` and `rbind()` combine the results into a single table.
+- `pivot_longer()` reshapes the data for visualization.
+- `geom_boxplot()` displays potential outliers, while `geom_col()` and `geom_text()` compare and label the outlier counts.
+
+
+# 7. Outlier Treatment
+
+Outlier treatment is applied to reduce the influence of
+extreme values. In this section, IQR-based capping is
+applied to a separate copy of the dataset.
+
+This method limits extreme values without removing
+patient records.
+
+## 7.1 Outlier Treatment Using Capping
+
+```{r}
+data_capped <- data_clean
+
+cap_outliers <- function(x, lower_bound, upper_bound) {
+  x[x < lower_bound] <- lower_bound
+  x[x > upper_bound] <- upper_bound
+
+  return(x)
+}
+
+for (var in numeric_vars) {
+  lower <- iqr_results[var, "Lower_Bound"]
+  upper <- iqr_results[var, "Upper_Bound"]
+
+  data_capped[[var]] <- cap_outliers(
+    data_clean[[var]],
+    lower,
+    upper
+  )
+}
+
+summary(data_capped[numeric_vars])
+dim(data_capped)
+```
+## 7.2 Comparison Before and After Treatment
+
+```{r}
+get_statistics <- function(x) {
+  c(
+    Min = min(x),
+    Q1 = unname(quantile(x, 0.25)),
+    Median = median(x),
+    Mean = mean(x),
+    Q3 = unname(quantile(x, 0.75)),
+    Max = max(x),
+    SD = sd(x)
+  )
+}
+
+before_stats <- t(
+  sapply(data_clean[numeric_vars], get_statistics)
+)
+
+after_stats <- t(
+  sapply(data_capped[numeric_vars], get_statistics)
+)
+
+print(round(before_stats, 4))
+print(round(after_stats, 4))
+```
+
+## 7.3 Verification of Outlier Treatment
+
+```{r}
+treatment_summary <- data.frame(
+  Variable = numeric_vars,
+
+  Outliers_Before = iqr_results$Outlier_Count,
+
+  Values_Modified = sapply(
+    numeric_vars,
+    function(var) {
+      sum(data_clean[[var]] != data_capped[[var]])
+    }
+  ),
+
+  Outliers_After = sapply(
+    numeric_vars,
+    function(var) {
+      lower <- iqr_results[var, "Lower_Bound"]
+      upper <- iqr_results[var, "Upper_Bound"]
+
+      sum(
+        data_capped[[var]] < lower |
+        data_capped[[var]] > upper
+      )
+    }
+  )
+)
+
+print(treatment_summary)
+
+print(nrow(data_clean))
+print(nrow(data_capped))
+```
+
+## 7.4 Visualization of Outlier Treatment
+
+```{r}
+before_data <- data_clean %>%
+  select(all_of(numeric_vars)) %>%
+  mutate(Stage = "Before Treatment")
+
+after_data <- data_capped %>%
+  select(all_of(numeric_vars)) %>%
+  mutate(Stage = "After Treatment")
+
+outlier_visualization <- bind_rows(
+  before_data,
+  after_data
+) %>%
+  pivot_longer(
+    cols = all_of(numeric_vars),
+    names_to = "Variable",
+    values_to = "Value"
+  )
+
+outlier_visualization$Stage <- factor(
+  outlier_visualization$Stage,
+  levels = c(
+    "Before Treatment",
+    "After Treatment"
+  )
+)
+
+ggplot(
+  outlier_visualization,
+  aes(x = Stage, y = Value, fill = Stage)
+) +
+  geom_boxplot(outlier.color = "red") +
+  facet_wrap(~ Variable, scales = "free_y") +
+  scale_fill_manual(
+    values = c("steelblue", "seagreen")
+  ) +
+  labs(
+    title = "Distribution Before and After Outlier Treatment",
+    x = "Treatment Stage",
+    y = "Value"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    )
+  )
+```
+## 7.5 Results and Interpretation
+
+The IQR-based capping method was applied to treat potential outliers without removing any records. A total of 627 glucose values and 126 BMI values were modified, while no age values required treatment.
+
+After capping, no observations remained outside the original IQR boundaries. The standard deviation of average glucose level decreased from 45.2836 to 33.2147, while the standard deviation of BMI decreased from 7.6996 to 7.1209.
+
+The boxplots show that capping reduced the influence of extreme values while preserving the median and interquartile range of each variable. The dataset retained all 5,110 observations and 12 variables.
+
+However, extreme values in healthcare data may represent actual medical conditions. Therefore, the uncapped dataset was retained for the main analysis, while the capped dataset was used to demonstrate the effect of outlier treatment.
+
+**R Code Explanation**
+
+- `data_capped <- data_clean` creates a separate copy of the cleaned dataset.
+- The custom `cap_outliers()` function replaces values outside the IQR boundaries with the corresponding boundary values.
+- The `for` loop applies capping to each selected numerical variable.
+- The custom `get_statistics()` function calculates descriptive statistics before and after treatment.
+- `sapply()` applies statistical functions to multiple variables, while `t()` transposes the results.
+- `sum()` counts modified values and checks for remaining observations outside the original boundaries.
+- `mutate()` adds treatment-stage labels, while `bind_rows()` combines the datasets for comparison.
+- `geom_boxplot()` visualizes the distributions before and after capping.
+
+
+# 8. Normalization and Standardization
+
+Feature scaling is used to transform numerical variables
+into comparable scales. Min-max normalization and Z-score
+standardization are applied to age, average glucose level,
+and BMI.
+
+The uncapped dataset is used to preserve potentially
+meaningful health-related observations.
+
+## 8.1 Min-Max Normalization
+
+Min-max normalization transforms numerical values into
+a range between 0 and 1.
+
+```{r}
+data_normalized <- data_clean
+
+min_max_normalize <- function(x) {
+  (x - min(x)) / (max(x) - min(x))
+}
+
+data_normalized[numeric_vars] <- lapply(
+  data_clean[numeric_vars],
+  min_max_normalize
+)
+
+head(data_normalized[numeric_vars])
+summary(data_normalized[numeric_vars])
+```
+
+
+## 8.2 Verification of Normalization
+
+```{r}
+normalization_check <- data.frame(
+  Variable = numeric_vars,
+  Minimum = sapply(
+    data_normalized[numeric_vars], min
+  ),
+  Maximum = sapply(
+    data_normalized[numeric_vars], max
+  )
+)
+
+print(normalization_check)
+```
+
+## 8.3 Z-score Standardization
+
+Z-score standardization transforms numerical variables
+so that they have a mean of zero and a standard
+deviation of one.
+
+```{r}
+data_standardized <- data_clean
+
+data_standardized[numeric_vars] <- lapply(
+  data_clean[numeric_vars],
+  function(x) {
+    as.numeric(scale(x))
+  }
+)
+
+head(data_standardized[numeric_vars])
+summary(data_standardized[numeric_vars])
+```
+
+## 8.4 Verification of Standardization
+
+```{r}
+standardization_check <- data.frame(
+  Variable = numeric_vars,
+
+  Mean = round(
+    sapply(data_standardized[numeric_vars], mean),
+    6
+  ),
+
+  SD = round(
+    sapply(data_standardized[numeric_vars], sd),
+    6
+  )
+)
+
+print(standardization_check)
+```
+
+## 8.5 Comparison of Scaling Methods
+
+```{r}
+scaling_statistics <- function(dataset, method) {
+  data.frame(
+    Method = method,
+    Variable = numeric_vars,
+    Min = sapply(dataset[numeric_vars], min),
+    Max = sapply(dataset[numeric_vars], max),
+    Mean = sapply(dataset[numeric_vars], mean),
+    SD = sapply(dataset[numeric_vars], sd)
+  )
+}
+
+scaling_comparison <- bind_rows(
+  scaling_statistics(
+    data_clean, "Original"
+  ),
+  scaling_statistics(
+    data_normalized, "Normalization"
+  ),
+  scaling_statistics(
+    data_standardized, "Standardization"
+  )
+)
+
+scaling_comparison <- scaling_comparison %>%
+  mutate(
+    across(
+      c(Min, Max, Mean, SD),
+      ~ round(.x, 4)
+    )
+  )
+
+print(scaling_comparison)
+```
+
+## 8.6 Visualization of Scaling Methods
+
+```{r}
+original_scaled <- data_clean %>%
+  select(all_of(numeric_vars)) %>%
+  mutate(Method = "Original")
+
+normalized_scaled <- data_normalized %>%
+  select(all_of(numeric_vars)) %>%
+  mutate(Method = "Normalization")
+
+standardized_scaled <- data_standardized %>%
+  select(all_of(numeric_vars)) %>%
+  mutate(Method = "Standardization")
+
+scaling_plot <- bind_rows(
+  original_scaled,
+  normalized_scaled,
+  standardized_scaled
+) %>%
+  pivot_longer(
+    cols = all_of(numeric_vars),
+    names_to = "Variable",
+    values_to = "Value"
+  )
+
+scaling_plot$Method <- factor(
+  scaling_plot$Method,
+  levels = c(
+    "Original",
+    "Normalization",
+    "Standardization"
+  )
+)
+
+ggplot(
+  scaling_plot,
+  aes(x = Variable, y = Value, fill = Variable)
+) +
+  geom_boxplot(outlier.size = 1) +
+  facet_wrap(
+    ~ Method,
+    scales = "free_y",
+    ncol = 1
+  ) +
+  labs(
+    title = "Comparison of Feature Scaling Methods",
+    x = "Variable",
+    y = "Value"
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "orange",
+      "seagreen"
+    )
+  ) +
+  theme_minimal() +
+  theme(legend.position = "none")
+```
+## 8.7 Results and Interpretation
+
+Both min-max normalization and Z-score standardization were successfully applied to age, average glucose level, and BMI.
+
+After normalization, all three variables had a minimum value of 0 and a maximum value of 1. After standardization, each variable had a mean of approximately 0 and a standard deviation of 1.
+
+The boxplots illustrate how both methods changed the scale of the numerical variables while preserving their distribution shapes and relative ordering. However, extreme values remained present, particularly in BMI and average glucose level.
+
+Normalization provides a fixed range, while standardization centers the data around zero and expresses values in terms of standard deviations. Both methods can be useful in preparing numerical features for machine learning algorithms.
+
+
+**R Code Explanation**
+
+- The custom `min_max_normalize()` function subtracts the minimum value and divides the result by the numerical range.
+- `scale()` performs Z-score standardization, while `as.numeric()` converts its output into a numeric vector.
+- `lapply()` applies these transformations to the selected numerical variables.
+- `sapply()` calculates minimum, maximum, mean, and standard deviation values to verify the transformations.
+- `bind_rows()` combines the statistical results for comparison.
+- `across()` applies rounding to multiple columns.
+- `geom_boxplot()` and `facet_wrap()` compare the original, normalized, and standardized distributions.
+
+
+# 9. Categorical Encoding
+
+Categorical encoding converts categorical variables
+into numerical representations suitable for data
+analysis and machine learning.
+
+## 9.1 Identification of Categorical Variables
+
+```{r}
+data_encoding_input <- data_clean
+
+data_encoding_input$smoking_status[
+  data_encoding_input$smoking_status == "Unknown"
+] <- "never smoked"
+
+table(data_encoding_input$smoking_status)
+```
+
+```{r}
+categorical_vars <- c(
+  "gender",
+  "ever_married",
+  "work_type",
+  "Residence_type",
+  "smoking_status"
+)
+
+lapply(
+  data_clean[categorical_vars],
+  unique
+)
+```
+
+```{r}
+lapply(
+  data_clean[categorical_vars],
+  table
+)
+```
+
+## 9.2 Binary Encoding
+
+
+```{r}
+data_encoded <- data_encoding_input
+
+data_encoded$ever_married <- ifelse(
+  data_encoded$ever_married == "Yes", 1, 0
+)
+
+data_encoded$Residence_type <- ifelse(
+  data_encoded$Residence_type == "Urban", 1, 0
+)
+
+head(
+  data_encoded[c(
+    "ever_married",
+    "Residence_type"
+  )]
+)
+```
+
+```{r}
+table(
+  data_clean$ever_married,
+  data_encoded$ever_married
+)
+```
+
+```{r}
+table(
+  data_clean$Residence_type,
+  data_encoded$Residence_type
+)
+```
+
+## 9.3 One-Hot Encoding
+
+
+```{r}
+onehot_vars <- c(
+  "gender",
+  "work_type",
+  "smoking_status"
+)
+
+for (variable in onehot_vars) {
+
+  encoded_columns <- model.matrix(
+    ~ category - 1,
+    data = data.frame(
+      category = factor(data_encoded[[variable]])
+    )
+  )
+
+  colnames(encoded_columns) <- paste0(
+    variable,
+    "_",
+    make.names(
+      levels(factor(data_encoded[[variable]]))
+    )
+  )
+
+  data_encoded <- cbind(
+    data_encoded,
+    as.data.frame(encoded_columns)
+  )
+
+  data_encoded[[variable]] <- NULL
+}
+
+head(data_encoded)
+```
+
+```{r}
+dim(data_encoded)
+```
+
+```{r}
+names(data_encoded)
+```
+
+## 9.4 Verification of Encoding
+
+
+```{r}
+encoding_summary <- data.frame(
+  Stage = c(
+    "Before Encoding",
+    "After Encoding"
+  ),
+
+  Rows = c(
+    nrow(data_clean),
+    nrow(data_encoded)
+  ),
+
+  Columns = c(
+    ncol(data_clean),
+    ncol(data_encoded)
+  ),
+
+  Missing_Values = c(
+    sum(is.na(data_clean)),
+    sum(is.na(data_encoded))
+  )
+)
+
+print(encoding_summary)
+```
+
+```{r}
+str(data_encoded)
+```
+
+```{r}
+all(sapply(data_encoded, is.numeric))
+```
+
+```{r}
+identical(
+  data_clean$stroke,
+  data_encoded$stroke
+)
+```
+
+```{r}
+nrow(data_clean) == nrow(data_encoded)
+```
+
+```{r}
+sum(
+  data_encoding_input$smoking_status == "Unknown"
+)
+```
+
+```{r}
+onehot_verification <- sapply(
+  onehot_vars,
+  function(variable) {
+
+    columns <- startsWith(
+      names(data_encoded),
+      paste0(variable, "_")
+    )
+
+    all(
+      rowSums(data_encoded[, columns, drop = FALSE]) == 1
+    )
+  }
+)
+
+print(onehot_verification)
+```
+
+
+## 9.5 Visualization of One-Hot Encoding
+
+```{r}
+encoded_features <- grep(
+  "^(gender_|work_type_|smoking_status_)",
+  names(data_encoded),
+  value = TRUE
+)
+
+encoded_counts <- data.frame(
+  Feature = encoded_features,
+
+  Count = colSums(
+    data_encoded[encoded_features]
+  )
+)
+
+rownames(encoded_counts) <- NULL
+
+print(encoded_counts)
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(
+  encoded_counts,
+  aes(
+    x = reorder(Feature, Count),
+    y = Count
+  )
+) +
+  geom_col(fill = "steelblue") +
+
+  geom_text(
+    aes(label = Count),
+    hjust = -0.1,
+    size = 3.5
+  ) +
+
+  coord_flip() +
+
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+
+  labs(
+    title = "Distribution of One-Hot Encoded Features",
+    x = "Encoded Feature",
+    y = "Number of Records"
+  ) +
+
+  theme_minimal()
+```
+## 9.6 Results and Interpretation
+
+Categorical encoding was successfully applied to convert categorical variables into numerical representations. Binary encoding was used for `ever_married` and `Residence_type`, while one-hot encoding was applied to `gender`, `work_type`, and `smoking_status`.
+
+Before encoding, the 1,544 unknown smoking status values were replaced with the most frequent category, `never smoked`. As a result, the number of records in this category increased from 1,892 to 3,436. However, this replacement represents an imputation assumption rather than confirmed smoking information and may introduce bias into the analysis.
+
+The encoding process increased the number of columns from 12 to 20 while preserving all 5,110 records. A total of 11 binary columns were generated through one-hot encoding, with no artificial ordinal relationships introduced between the nominal categories.
+
+The validation results confirmed that all variables were numerical, no missing values were introduced, and the target variable `stroke` remained unchanged. Each record was also assigned to exactly one category within each group of one-hot encoded variables.
+
+The visualization showed that `smoking_status_never.smoked`, `gender_Female`, and `work_type_Private` were the most frequent encoded categories, with 3,436, 2,994, and 2,925 records, respectively. In contrast, `gender_Other` and `work_type_Never_worked` were the least frequent categories.
+
+Overall, categorical encoding successfully transformed the categorical variables into a numerical format suitable for further statistical analysis and machine learning applications.
+
+
+**R Code Explanation**
+
+- `data_encoding_input <- data_clean` creates a separate dataset for the encoding experiment.
+- Logical indexing replaces unknown smoking status values with the most frequent category in this copy.
+- `unique()` and `table()` identify and count the original categorical values.
+- `ifelse()` converts binary categorical variables into zero and one.
+- `model.matrix()` creates one-hot encoded columns for categorical variables with multiple categories.
+- `factor()` and `levels()` identify the available categories.
+- `paste0()` and `make.names()` generate valid names for the encoded columns.
+- `cbind()` combines the dataset with the new encoded columns, and assigning `NULL` removes the original categorical columns that have been encoded.
+- `is.numeric()`, `all()`, and `identical()` verify the encoded data types and preservation of the target variable.
+- `startsWith()` and `rowSums()` verify that each observation belongs to exactly one category within each one-hot encoded group.
+- `grep()` identifies encoded column names, while `colSums()` calculates their frequencies for visualization.
+
+
+
+# 10. Data Transformation
+
+## 10.1 Introduction to Data Transformation
+
+Data transformation is a preprocessing technique used to modify the representation of data to make it more suitable for statistical analysis and machine learning applications.
+
+In this section, logarithmic transformation, square root transformation, and data discretization are applied to selected numerical variables in the stroke dataset.
+
+Logarithmic and square root transformations are used to investigate whether the skewness of average glucose level and body mass index (BMI) can be reduced. Data discretization is applied to age to convert continuous numerical values into meaningful age groups.
+
+The original and transformed variables are compared using descriptive statistics, skewness measurements, and data visualization.
+
+```{r}
+data_transformation <- data_clean
+
+transformation_vars <- c(
+  "avg_glucose_level",
+  "bmi"
+)
+
+summary(data_transformation[transformation_vars])
+```
+
+```{r}
+dim(data_transformation)
+```
+
+
+## 10.2 Log Transformation
+
+Log transformation is a mathematical technique used to reduce positive skewness and compress large numerical values. It can improve the distribution of numerical variables when the original data contain a long right tail.
+
+In this dataset, log transformation is applied to average glucose level and BMI. Both variables contain positive values, making them suitable for logarithmic transformation.
+
+```{r}
+sapply(
+  data_transformation[transformation_vars],
+  function(x) all(x > 0)
+)
+```
+
+```{r}
+data_transformation$glucose_log <- log(
+  data_transformation$avg_glucose_level
+)
+
+data_transformation$bmi_log <- log(
+  data_transformation$bmi
+)
+
+head(
+  data_transformation[, c(
+    "avg_glucose_level",
+    "glucose_log",
+    "bmi",
+    "bmi_log"
+  )]
+)
+```
+
+```{r}
+summary(
+  data_transformation[, c(
+    "glucose_log",
+    "bmi_log"
+  )]
+)
+```
+
+
+## 10.3 Square Root Transformation
+
+Square root transformation is another mathematical technique used to reduce positive skewness and compress large numerical values.
+
+Compared with logarithmic transformation, square root transformation generally produces a less aggressive adjustment of large values. It is applied to average glucose level and BMI to evaluate its effect on their distributions.
+
+```{r}
+data_transformation$glucose_sqrt <- sqrt(
+  data_transformation$avg_glucose_level
+)
+
+data_transformation$bmi_sqrt <- sqrt(
+  data_transformation$bmi
+)
+
+head(
+  data_transformation[, c(
+    "avg_glucose_level",
+    "glucose_sqrt",
+    "bmi",
+    "bmi_sqrt"
+  )]
+)
+```
+
+```{r}
+summary(
+  data_transformation[, c(
+    "glucose_sqrt",
+    "bmi_sqrt"
+  )]
+)
+```
+
+
+## 10.4 Data Discretization
+
+Data discretization is the process of converting continuous numerical variables into a limited number of categorical intervals.
+
+In this dataset, age is discretized into four age groups: Children, Young Adults, Middle-Aged Adults, and Older Adults.
+
+This transformation simplifies the representation of age and facilitates comparisons between different age groups.
+
+```{r}
+data_transformation$age_group <- cut(
+  data_transformation$age,
+  breaks = c(0, 18, 40, 60, Inf),
+  labels = c(
+    "Children",
+    "Young Adults",
+    "Middle-Aged Adults",
+    "Older Adults"
+  ),
+  right = FALSE,
+  include.lowest = TRUE,
+  ordered_result = TRUE
+)
+
+head(
+  data_transformation[, c(
+    "age",
+    "age_group"
+  )]
+)
+```
+
+```{r}
+table(data_transformation$age_group)
+```
+
+
+```{r}
+round(
+  prop.table(
+    table(data_transformation$age_group)
+  ) * 100,
+  2
+)
+```
+
+```{r}
+sum(is.na(data_transformation$age_group))
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(
+  data_transformation,
+  aes(x = age_group, fill = age_group)
+) +
+  geom_bar() +
+  geom_text(
+    stat = "count",
+    aes(label = after_stat(count)),
+    vjust = -0.5
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen",
+      "mediumpurple"
+    )
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "Distribution of Age Groups",
+    x = "Age Group",
+    y = "Number of Records"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(
+      angle = 15,
+      hjust = 1
+    )
+  )
+```
+
+
+## 10.5 Comparison of Transformation Methods
+
+To evaluate the effectiveness of the transformation methods, descriptive statistics and skewness measurements are calculated for the original, logarithmically transformed, and square root transformed variables.
+
+The comparison helps identify which transformation produces a more symmetric distribution. A skewness value closer to zero indicates a more symmetric distribution, although it does not necessarily indicate normality.
+
+```{r}
+library(e1071)
+
+skewness_comparison <- data.frame(
+  Variable = c(
+    "Average Glucose Level",
+    "BMI"
+  ),
+
+  Original = c(
+    skewness(
+      data_transformation$avg_glucose_level,
+      type = 2
+    ),
+    skewness(
+      data_transformation$bmi,
+      type = 2
+    )
+  ),
+
+  Log_Transformation = c(
+    skewness(
+      data_transformation$glucose_log,
+      type = 2
+    ),
+    skewness(
+      data_transformation$bmi_log,
+      type = 2
+    )
+  ),
+
+  Square_Root_Transformation = c(
+    skewness(
+      data_transformation$glucose_sqrt,
+      type = 2
+    ),
+    skewness(
+      data_transformation$bmi_sqrt,
+      type = 2
+    )
+  )
+)
+
+round_skewness <- skewness_comparison
+
+round_skewness[-1] <- round(
+  round_skewness[-1],
+  4
+)
+
+round_skewness
+```
+
+```{r}
+calculate_statistics <- function(x) {
+  c(
+    Min = min(x),
+    Q1 = unname(quantile(x, 0.25)),
+    Median = median(x),
+    Mean = mean(x),
+    Q3 = unname(quantile(x, 0.75)),
+    Max = max(x),
+    SD = sd(x)
+  )
+}
+
+transformation_statistics <- rbind(
+  Glucose_Original = calculate_statistics(
+    data_transformation$avg_glucose_level
+  ),
+  Glucose_Log = calculate_statistics(
+    data_transformation$glucose_log
+  ),
+  Glucose_Square_Root = calculate_statistics(
+    data_transformation$glucose_sqrt
+  ),
+  BMI_Original = calculate_statistics(
+    data_transformation$bmi
+  ),
+  BMI_Log = calculate_statistics(
+    data_transformation$bmi_log
+  ),
+  BMI_Square_Root = calculate_statistics(
+    data_transformation$bmi_sqrt
+  )
+)
+
+round(transformation_statistics, 4)
+```
+
+```{r}
+skewness_values <- as.matrix(
+  skewness_comparison[, -1]
+)
+
+best_transformation <- data.frame(
+  Variable = skewness_comparison$Variable,
+
+  Best_Method = apply(
+    abs(skewness_values),
+    1,
+    function(x) names(x)[which.min(x)]
+  ),
+
+  Absolute_Skewness = round(
+    apply(
+      abs(skewness_values),
+      1,
+      min
+    ),
+    4
+  )
+)
+
+best_transformation
+```
+
+
+## 10.6 Visualization of Transformed Data
+
+Histograms and boxplots are used to visually compare the distributions of the original and transformed numerical variables.
+
+Histograms illustrate changes in distribution shape and skewness, while boxplots provide a visual comparison of medians, interquartile ranges, and potential outliers.
+
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+transformation_long <- bind_rows(
+
+  data.frame(
+    Variable = "Average Glucose Level",
+    Original = data_transformation$avg_glucose_level,
+    Log = data_transformation$glucose_log,
+    Square_Root = data_transformation$glucose_sqrt
+  ),
+
+  data.frame(
+    Variable = "BMI",
+    Original = data_transformation$bmi,
+    Log = data_transformation$bmi_log,
+    Square_Root = data_transformation$bmi_sqrt
+  )
+
+) %>%
+  pivot_longer(
+    cols = c(Original, Log, Square_Root),
+    names_to = "Method",
+    values_to = "Value"
+  )
+
+transformation_long$Method <- factor(
+  transformation_long$Method,
+  levels = c(
+    "Original",
+    "Log",
+    "Square_Root"
+  ),
+  labels = c(
+    "Original",
+    "Log Transformation",
+    "Square Root Transformation"
+  )
+)
+
+head(transformation_long)
+```
+
+```{r, fig.width=12, fig.height=7}
+ggplot(
+  transformation_long,
+  aes(x = Value, fill = Method)
+) +
+  geom_histogram(
+    bins = 30,
+    color = "white",
+    alpha = 0.85
+  ) +
+  facet_wrap(
+    vars(Variable, Method),
+    scales = "free",
+    ncol = 3
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen"
+    )
+  ) +
+  labs(
+    title = "Comparison of Data Distributions Before and After Transformation",
+    x = "Value",
+    y = "Frequency"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(
+      face = "bold",
+      size = 12
+    )
+  )
+```
+
+```{r, fig.width=12, fig.height=7}
+ggplot(
+  transformation_long,
+  aes(x = Method, y = Value, fill = Method)
+) +
+  geom_boxplot(
+    outlier.color = "red",
+    outlier.alpha = 0.5
+  ) +
+  facet_wrap(
+    vars(Variable, Method),
+    scales = "free",
+    ncol = 3
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen"
+    )
+  ) +
+  labs(
+    title = "Boxplot Comparison of Transformation Methods",
+    x = "Transformation Method",
+    y = "Value"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    plot.title = element_text(
+      face = "bold",
+      size = 12
+    )
+  )
+```
+
+```{r}
+transformation_summary <- data.frame(
+  Stage = c(
+    "Before Transformation",
+    "After Transformation"
+  ),
+
+  Rows = c(
+    nrow(data_clean),
+    nrow(data_transformation)
+  ),
+
+  Columns = c(
+    ncol(data_clean),
+    ncol(data_transformation)
+  ),
+
+  Missing_Values = c(
+    sum(is.na(data_clean)),
+    sum(is.na(data_transformation))
+  )
+)
+
+transformation_summary
+```
+
+```{r}
+identical(
+  data_clean$stroke,
+  data_transformation$stroke
+)
+```
+
+```{r}
+identical(
+  data_clean$id,
+  data_transformation$id
+)
+```
+
+```{r}
+nrow(data_clean) ==
+  nrow(data_transformation)
+```
+
+```{r}
+sapply(
+  data_transformation[, c(
+    "glucose_log",
+    "bmi_log",
+    "glucose_sqrt",
+    "bmi_sqrt"
+  )],
+  function(x) all(is.finite(x))
+)
+```
+## 10.7 Results and Interpretation
+
+The data transformation process was successfully applied to improve the representation of numerical variables and support further data analysis. Log transformation, square root transformation, and age discretization were implemented while preserving the original variables.
+
+The results showed that both average glucose level and BMI initially had positively skewed distributions. Log transformation reduced the skewness of average glucose level from 1.5723 to 0.8828 and BMI from 1.0882 to -0.0022. Square root transformation also reduced skewness, but it was less effective than log transformation for both variables.
+
+Based on the absolute skewness values and the visual comparison of the distributions, log transformation was identified as the most effective of the evaluated methods for reducing skewness. The transformed BMI distribution became approximately symmetric, while average glucose level retained some positive skewness.
+
+Age discretization successfully categorized all records into four age groups: Children (16.75%), Young Adults (25.71%), Middle-Aged Adults (30.61%), and Older Adults (26.93%). Middle-Aged Adults represented the largest group, while Children represented the smallest group.
+
+The transformation process increased the number of variables from 12 to 17 while maintaining all 5,110 records. No missing or non-finite values were introduced in the transformed variables. Furthermore, the original patient identifiers and the target variable, stroke, remained unchanged.
+
+Overall, the transformation process reduced skewness and provided additional feature representations without compromising the integrity of the dataset.
+
+
+**R Code Explanation**
+
+- `data_transformation <- data_clean` creates a separate dataset for transformation.
+- `log()` applies the natural logarithm transformation, while `sqrt()` applies the square root transformation.
+- `sapply()` and `all()` check that the selected values are positive before logarithmic transformation.
+- `cut()` divides age into four categorical intervals.
+- `table()` calculates age group frequencies, while `prop.table()` calculates their proportions.
+- `skewness()` from the `e1071` package measures the asymmetry of the original and transformed distributions.
+- The custom `calculate_statistics()` function calculates descriptive statistics for comparison.
+- `apply()`, `abs()`, and `which.min()` identify the transformation with the lowest absolute skewness.
+- `geom_histogram()` and `geom_boxplot()` compare distributions before and after transformation.
+- `identical()` and `is.finite()` verify the preservation of selected original variables and check that the transformed values are finite.
+
+
+# 11. Data Normalization and Standardization
+
+## 11.1 Introduction
+Data normalization and standardization are preprocessing techniques used to transform numerical variables into comparable scales. These techniques help reduce the influence of differences in measurement units and numerical ranges, particularly in distance-based and scale-sensitive machine learning algorithms.
+
+In this section, three feature scaling techniques are applied:
+- Min-Max Normalization: Rescales numerical values to a fixed range between 0 and 1.
+- Z-Score Standardization: Transforms numerical values to have a mean of zero and a standard deviation of one.
+- Decimal Scaling: Rescales numerical values by dividing them by an appropriate power of ten.
+The original variables are preserved to enable comparison between the original and scaled data.
+
+## 11.2 Selection of Numerical Variables
+The numerical variables selected for feature scaling are age, average glucose level, and body mass index (BMI). Patient identifiers, the target variable, and binary categorical variables are excluded from the scaling process.
+
+```{r}
+data_scaled <- data_clean
+
+dim(data_scaled)
+```
+
+```{r}
+scaling_vars <- c(
+  "age",
+  "avg_glucose_level",
+  "bmi"
+)
+
+scaling_vars
+```
+
+```{r}
+head(data_scaled[scaling_vars])
+```
+
+```{r}
+summary(data_scaled[scaling_vars])
+```
+
+```{r}
+sapply(
+  data_scaled[scaling_vars],
+  is.numeric
+)
+``` 
+
+```{r}
+colSums(
+  is.na(data_scaled[scaling_vars])
+)
+```
+
+```{r}
+sapply(
+  data_scaled[scaling_vars],
+  range
+)
+```
+
+## 11.3 Min-Max Normalization
+Min-Max normalization transforms numerical values into a range between zero and one while preserving their relative order. This method is useful when numerical variables have different measurement scales.
+
+```{r}
+min_max_normalization <- function(x) {
+  (x - min(x)) / (max(x) - min(x))
+}
+```
+
+```{r}
+data_scaled$age_minmax <-
+  min_max_normalization(data_scaled$age)
+
+data_scaled$glucose_minmax <-
+  min_max_normalization(data_scaled$avg_glucose_level)
+
+data_scaled$bmi_minmax <-
+  min_max_normalization(data_scaled$bmi)
+
+head(data_scaled[, c(
+  "age_minmax",
+  "glucose_minmax",
+  "bmi_minmax"
+)])
+```
+
+```{r}
+head(data_scaled[, c(
+  "age",
+  "age_minmax",
+  "avg_glucose_level",
+  "glucose_minmax",
+  "bmi",
+  "bmi_minmax"
+)])
+```
+
+```{r}
+summary(data_scaled[, c(
+  "age_minmax",
+  "glucose_minmax",
+  "bmi_minmax"
+)])
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_minmax",
+    "glucose_minmax",
+    "bmi_minmax"
+  )],
+  function(x) all(x >= 0 & x <= 1)
+)
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_minmax",
+    "glucose_minmax",
+    "bmi_minmax"
+  )],
+  range
+)
+```
+
+## 11.4 Z-Score Standardization
+Z-Score standardization transforms numerical variables by subtracting their mean and dividing by their standard deviation. The resulting variables have a mean of approximately zero and a standard deviation of one.
+
+```{r}
+z_score_standardization <- function(x) {
+  (x - mean(x)) / sd(x)
+}
+```
+
+```{r}
+data_scaled$age_zscore <-
+  z_score_standardization(data_scaled$age)
+
+data_scaled$glucose_zscore <-
+  z_score_standardization(data_scaled$avg_glucose_level)
+
+data_scaled$bmi_zscore <-
+  z_score_standardization(data_scaled$bmi)
+
+head(data_scaled[, c(
+  "age_zscore",
+  "glucose_zscore",
+  "bmi_zscore"
+)])
+```
+
+```{r}
+head(data_scaled[, c(
+  "age",
+  "age_zscore",
+  "avg_glucose_level",
+  "glucose_zscore",
+  "bmi",
+  "bmi_zscore"
+)])
+```
+
+```{r}
+summary(data_scaled[, c(
+  "age_zscore",
+  "glucose_zscore",
+  "bmi_zscore"
+)])
+```
+
+```{r}
+round(
+  sapply(
+    data_scaled[, c(
+      "age_zscore",
+      "glucose_zscore",
+      "bmi_zscore"
+    )],
+    mean
+  ),
+  6
+)
+```
+
+```{r}
+round(
+  sapply(
+    data_scaled[, c(
+      "age_zscore",
+      "glucose_zscore",
+      "bmi_zscore"
+    )],
+    sd
+  ),
+  6
+)
+```
+
+## 11.5 Decimal Scaling
+Decimal scaling normalizes numerical values by moving their decimal points. The scaling factor depends on the maximum absolute value of the variable.
+
+```{r}
+decimal_scaling <- function(x) {
+  max_abs <- max(abs(x))
+
+  if (max_abs == 0) {
+    return(x)
+  }
+
+  j <- max(0, floor(log10(max_abs)) + 1)
+
+  x / (10^j)
+}
+```
+
+```{r}
+sapply(
+  data_scaled[scaling_vars],
+  function(x) {
+    max_abs <- max(abs(x))
+
+    if (max_abs == 0) {
+      return(1)
+    }
+
+    10^max(0, floor(log10(max_abs)) + 1)
+  }
+)
+```
+
+```{r}
+data_scaled$age_decimal <-
+  decimal_scaling(data_scaled$age)
+
+data_scaled$glucose_decimal <-
+  decimal_scaling(data_scaled$avg_glucose_level)
+
+data_scaled$bmi_decimal <-
+  decimal_scaling(data_scaled$bmi)
+
+head(data_scaled[, c(
+  "age_decimal",
+  "glucose_decimal",
+  "bmi_decimal"
+)])
+```
+
+```{r}
+head(data_scaled[, c(
+  "age",
+  "age_decimal",
+  "avg_glucose_level",
+  "glucose_decimal",
+  "bmi",
+  "bmi_decimal"
+)])
+```
+
+```{r}
+summary(data_scaled[, c(
+  "age_decimal",
+  "glucose_decimal",
+  "bmi_decimal"
+)])
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_decimal",
+    "glucose_decimal",
+    "bmi_decimal"
+  )],
+  function(x) all(abs(x) < 1)
+)
+```
+
+## 11.6 Comparison of Scaling Methods
+The three scaling methods are compared using descriptive statistics, including minimum, maximum, mean, median, and standard deviation. This comparison helps identify how each method changes the numerical scale of the selected variables.
+
+```{r}
+scaling_summary <- function(x) {
+  c(
+    Min = min(x),
+    Q1 = unname(quantile(x, 0.25)),
+    Median = median(x),
+    Mean = mean(x),
+    Q3 = unname(quantile(x, 0.75)),
+    Max = max(x),
+    SD = sd(x)
+  )
+}
+```
+
+```{r}
+age_comparison <- rbind(
+  Original = scaling_summary(data_scaled$age),
+  Min_Max = scaling_summary(data_scaled$age_minmax),
+  Z_Score = scaling_summary(data_scaled$age_zscore),
+  Decimal = scaling_summary(data_scaled$age_decimal)
+)
+
+round(age_comparison, 4)
+```
+
+```{r}
+glucose_comparison <- rbind(
+  Original = scaling_summary(
+    data_scaled$avg_glucose_level
+  ),
+  Min_Max = scaling_summary(
+    data_scaled$glucose_minmax
+  ),
+  Z_Score = scaling_summary(
+    data_scaled$glucose_zscore
+  ),
+  Decimal = scaling_summary(
+    data_scaled$glucose_decimal
+  )
+)
+
+round(glucose_comparison, 4)
+```
+
+```{r}
+bmi_comparison <- rbind(
+  Original = scaling_summary(data_scaled$bmi),
+  Min_Max = scaling_summary(data_scaled$bmi_minmax),
+  Z_Score = scaling_summary(data_scaled$bmi_zscore),
+  Decimal = scaling_summary(data_scaled$bmi_decimal)
+)
+
+round(bmi_comparison, 4)
+```
+
+```{r}
+skewness_scaling <- data.frame(
+  Variable = c(
+    "Age",
+    "Average Glucose Level",
+    "BMI"
+  ),
+
+  Original = c(
+    e1071::skewness(data_scaled$age),
+    e1071::skewness(data_scaled$avg_glucose_level),
+    e1071::skewness(data_scaled$bmi)
+  ),
+
+  Min_Max = c(
+    e1071::skewness(data_scaled$age_minmax),
+    e1071::skewness(data_scaled$glucose_minmax),
+    e1071::skewness(data_scaled$bmi_minmax)
+  ),
+
+  Z_Score = c(
+    e1071::skewness(data_scaled$age_zscore),
+    e1071::skewness(data_scaled$glucose_zscore),
+    e1071::skewness(data_scaled$bmi_zscore)
+  ),
+
+  Decimal = c(
+    e1071::skewness(data_scaled$age_decimal),
+    e1071::skewness(data_scaled$glucose_decimal),
+    e1071::skewness(data_scaled$bmi_decimal)
+  )
+)
+
+skewness_scaling[, -1] <-
+  round(skewness_scaling[, -1], 4)
+
+skewness_scaling
+```
+
+## 11.7 Visualization of Scaled Data
+Data visualization is used to compare the numerical ranges and distributions of the original and scaled variables. Histograms and boxplots provide a visual representation of the effects of each scaling technique.
+
+```{r message=FALSE, warning=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+```
+
+```{r}
+scaling_plot_data <- bind_rows(
+
+  data.frame(
+    Variable = "Age",
+    Original = data_scaled$age,
+    Min_Max = data_scaled$age_minmax,
+    Z_Score = data_scaled$age_zscore,
+    Decimal = data_scaled$age_decimal
+  ),
+
+  data.frame(
+    Variable = "Average Glucose Level",
+    Original = data_scaled$avg_glucose_level,
+    Min_Max = data_scaled$glucose_minmax,
+    Z_Score = data_scaled$glucose_zscore,
+    Decimal = data_scaled$glucose_decimal
+  ),
+
+  data.frame(
+    Variable = "BMI",
+    Original = data_scaled$bmi,
+    Min_Max = data_scaled$bmi_minmax,
+    Z_Score = data_scaled$bmi_zscore,
+    Decimal = data_scaled$bmi_decimal
+  )
+
+) %>%
+  pivot_longer(
+    cols = -Variable,
+    names_to = "Method",
+    values_to = "Value"
+  )
+
+scaling_plot_data$Method <- factor(
+  scaling_plot_data$Method,
+  levels = c(
+    "Original",
+    "Min_Max",
+    "Z_Score",
+    "Decimal"
+  ),
+  labels = c(
+    "Original",
+    "Min-Max Normalization",
+    "Z-Score Standardization",
+    "Decimal Scaling"
+  )
+)
+
+scaling_plot_data$Variable <- factor(
+  scaling_plot_data$Variable,
+  levels = c(
+    "Age",
+    "Average Glucose Level",
+    "BMI"
+  )
+)
+
+head(scaling_plot_data)
+```
+
+```{r fig.width=14, fig.height=10}
+ggplot(
+  scaling_plot_data,
+  aes(x = Value, fill = Method)
+) +
+  geom_histogram(
+    bins = 30,
+    color = "white",
+    alpha = 0.85
+  ) +
+  facet_wrap(
+    vars(Variable, Method),
+    scales = "free",
+    ncol = 4
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen",
+      "mediumpurple"
+    )
+  ) +
+  labs(
+    title = "Comparison of Data Distributions Before and After Scaling",
+    x = "Value",
+    y = "Frequency"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    plot.title = element_text(
+      face = "bold",
+      size = 15
+    ),
+    strip.text = element_text(size = 9)
+  )
+```
+
+```{r fig.width=14, fig.height=10}
+ggplot(
+  scaling_plot_data,
+  aes(x = "", y = Value, fill = Method)
+) +
+  geom_boxplot(
+    outlier.color = "red",
+    outlier.alpha = 0.4,
+    width = 0.6
+  ) +
+  facet_wrap(
+    vars(Variable, Method),
+    scales = "free_y",
+    ncol = 4
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen",
+      "mediumpurple"
+    )
+  ) +
+  labs(
+    title = "Boxplot Comparison of Feature Scaling Methods",
+    x = "Scaling Method",
+    y = "Value"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    plot.title = element_text(
+      face = "bold",
+      size = 15
+    ),
+    strip.text = element_text(size = 9)
+  )
+```
+
+```{r}
+scaling_ranges <- scaling_plot_data %>%
+  group_by(Variable, Method) %>%
+  summarise(
+    Minimum = min(Value),
+    Maximum = max(Value),
+    Range = max(Value) - min(Value),
+    .groups = "drop"
+  )
+
+scaling_ranges
+```
+
+```{r fig.width=12, fig.height=7}
+ggplot(
+  scaling_ranges,
+  aes(
+    x = Variable,
+    y = Range,
+    fill = Variable
+  )
+) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = round(Range, 3)),
+    vjust = -0.5,
+    size = 3.5
+  ) +
+  facet_wrap(
+    ~ Method,
+    scales = "free_y",
+    ncol = 2
+  ) +
+  scale_fill_manual(
+    values = c(
+      "steelblue",
+      "darkorange",
+      "seagreen"
+    )
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  labs(
+    title = "Comparison of Numerical Ranges Across Scaling Methods",
+    x = "Variable",
+    y = "Numerical Range"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(
+      angle = 15,
+      hjust = 1
+    ),
+    plot.title = element_text(
+      face = "bold",
+      size = 14
+    )
+  )
+```
+## 11.8 Validation of Scaled Data
+The scaled dataset is validated to ensure that the feature scaling process preserves all records, original variables, patient identifiers, and the target variable. Additional checks are performed to confirm that no missing or non-finite values are introduced.
+
+```{r}
+scaled_vars <- c(
+  "age_minmax",
+  "glucose_minmax",
+  "bmi_minmax",
+  "age_zscore",
+  "glucose_zscore",
+  "bmi_zscore",
+  "age_decimal",
+  "glucose_decimal",
+  "bmi_decimal"
+)
+
+scaled_vars
+```
+
+```{r}
+scaling_validation <- data.frame(
+  Stage = c(
+    "Before Scaling",
+    "After Scaling"
+  ),
+
+  Rows = c(
+    nrow(data_clean),
+    nrow(data_scaled)
+  ),
+
+  Columns = c(
+    ncol(data_clean),
+    ncol(data_scaled)
+  ),
+
+  Missing_Values = c(
+    sum(is.na(data_clean)),
+    sum(is.na(data_scaled))
+  )
+)
+
+scaling_validation
+```
+
+```{r}
+colSums(
+  is.na(data_scaled[scaled_vars])
+)
+```
+
+```{r}
+sapply(
+  data_scaled[scaled_vars],
+  function(x) all(is.finite(x))
+)
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_minmax",
+    "glucose_minmax",
+    "bmi_minmax"
+  )],
+  function(x) {
+    abs(min(x)) < 1e-8 &&
+      abs(max(x) - 1) < 1e-8
+  }
+)
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_zscore",
+    "glucose_zscore",
+    "bmi_zscore"
+  )],
+  function(x) {
+    abs(mean(x)) < 1e-8 &&
+      abs(sd(x) - 1) < 1e-8
+  }
+)
+```
+
+```{r}
+sapply(
+  data_scaled[, c(
+    "age_decimal",
+    "glucose_decimal",
+    "bmi_decimal"
+  )],
+  function(x) max(abs(x)) < 1
+)
+```
+
+```{r}
+identical(
+  data_clean,
+  data_scaled[, names(data_clean)]
+)
+```
+
+```{r}
+identical(
+  data_clean$id,
+  data_scaled$id
+)
+```
+
+```{r}
+identical(
+  data_clean$stroke,
+  data_scaled$stroke
+)
+```
+
+```{r}
+nrow(data_clean) ==
+  nrow(data_scaled)
+```
+
+```{r}
+dim(data_scaled)
+```
+
+```{r}
+str(data_scaled)
+```
+### 11.9 Results and Interpretation
+
+Three feature scaling techniques were successfully applied to the numerical variables: age, average glucose level, and BMI. These techniques included Min-Max Normalization, Z-Score Standardization, and Decimal Scaling.
+
+Min-Max Normalization transformed all three variables into a common range between 0 and 1. Z-Score Standardization produced variables with a mean of approximately zero and a standard deviation of one. Decimal Scaling reduced the magnitude of the original values by dividing them by appropriate powers of ten.
+
+The descriptive statistics, histograms, and boxplots showed that the three scaling methods preserved the original distribution shapes and relative ordering of the observations. The skewness values remained unchanged across all methods. However, the existing outliers were still present because feature scaling changes the numerical scale rather than removing extreme observations.
+
+The validation results confirmed that all newly generated variables contained finite values with no missing observations. The original variables, patient identifiers, and target variable (stroke) remained unchanged.
+
+The dataset retained its original 5,110 observations, while the number of variables increased from 12 to 21 due to the addition of nine scaled features. These results demonstrate that the scaling process was completed successfully without compromising data integrity.
+
+
+**R Code Explanation**
+
+- `data_scaled <- data_clean` creates a separate dataset for feature scaling.
+- `is.numeric()`, `is.na()`, and `range()` check the selected numerical variables.
+- The custom `min_max_normalization()` function rescales values between zero and one.
+- The custom `z_score_standardization()` function subtracts the mean and divides the result by the standard deviation.
+- The custom `decimal_scaling()` function uses `log10()` and `floor()` to determine the required power of ten for scaling.
+- The custom `scaling_summary()` function calculates descriptive statistics for each scaling method.
+- `skewness()` compares distribution asymmetry before and after scaling.
+- `group_by()` groups observations by variable and scaling method, while `summarise()` calculates their numerical ranges.
+- Histograms, boxplots, and bar charts visualize the effects of scaling.
+- `is.finite()`, `identical()`, `nrow()`, and `ncol()` verify that the scaling process preserves the records and original variables and does not introduce non-finite values.
+
+
+**Common Visualization Functions**
+
+- `ggplot()` creates the basic structure of a visualization.
+- `aes()` defines the variables and visual properties used in a plot.
+- `labs()` adds titles and axis labels.
+- `geom_text()` displays numerical labels on the visualization.
+- `scale_fill_manual()` specifies plot colors.
+- `theme_minimal()` applies a simple visual theme.
+- `theme()` and `element_text()` customize the appearance of plots.
+- `scale_y_continuous()` controls the vertical axis.
+- `coord_flip()` switches the horizontal and vertical axes.
+- `reorder()` arranges categories according to their values.
+- `facet_wrap()` displays multiple plots in separate panels.
+
+
+**Common R Functions**
+
+- `c()` combines multiple values into a vector.
+- `print()` displays results.
+- `function()` defines a reusable function.
+- `return()` returns the result of a function.
+- `min()` and `max()` calculate the minimum and maximum values.
+- `nrow()` and `ncol()` return the number of rows and columns.
+- `select()` selects specific columns from a dataset.
+- `all_of()` selects columns using their stored names.
+- `everything()` selects all available columns.
+- `unname()` removes names from calculated values.
+- `as.matrix()` converts data into a matrix.
+- The `%>%` operator passes the result of one operation to the next.
+- The `<-` operator assigns values to variables.
+- The `$` operator accesses a specific column in a dataset.
+- Square brackets `[]` are used to select or modify specific values.
+
+
+# 12. Overall Results and Discussion
+
+This section discusses the overall findings of the exploratory data analysis and preprocessing procedures applied to the Stroke Prediction dataset. It summarizes the identified data quality issues, evaluates the effectiveness of the preprocessing techniques, and discusses their impact on data quality and suitability for further analysis.
+
+## 12.1 Summary of Data Quality Issues
+
+The initial examination of the dataset identified several issues that required preprocessing before further analysis.
+
+The BMI variable contained 201 missing values, representing approximately 3.93% of the dataset. In addition, the smoking status variable contained 1,544 observations labeled as "Unknown," indicating unavailable smoking information.
+
+The exploratory data analysis also revealed differences in the numerical scales of age, average glucose level, and BMI. Average glucose level and BMI exhibited positively skewed distributions and contained potential outliers.
+
+Furthermore, several categorical variables required numerical encoding to make them suitable for machine learning algorithms that require numerical input.
+
+No duplicate records were identified during the duplicate detection process. Therefore, duplicate removal was not necessary.
+
+These findings highlighted the importance of applying appropriate data cleaning, transformation, encoding, and scaling techniques while preserving the original information.
+
+## 12.2 Summary of Preprocessing Results
+
+Several preprocessing techniques were applied and evaluated to improve the quality and usability of the dataset.
+
+| Preprocessing Technique | Main Result |
+|---|---|
+| Missing Value Detection | Identified 201 missing BMI values and 1,544 unknown smoking status observations. |
+| Missing Value Imputation | Evaluated mean, median, and mode imputation techniques. |
+| Duplicate Detection | No duplicate records were identified. |
+| Outlier Detection | Potential outliers were identified using the IQR and Z-Score methods. |
+| Outlier Treatment | Capping was evaluated as a method for limiting extreme values. |
+| Categorical Encoding | Binary encoding and one-hot encoding were applied. |
+| Data Transformation | Logarithmic and square root transformations were evaluated to reduce skewness. |
+| Data Discretization | Age was divided into four categories. |
+| Min-Max Normalization | Selected numerical variables were transformed into the range [0, 1]. |
+| Z-Score Standardization | Selected numerical variables achieved a mean of approximately zero and a standard deviation of one. |
+| Decimal Scaling | Numerical values were rescaled using appropriate powers of ten. |
+
+The transformation and scaling experiments preserved all 5,110 observations. The validation procedures also confirmed that the patient identifiers and target variable remained unchanged in these experiments.
+
+## 12.3 Comparison of Preprocessing Techniques
+
+The preprocessing techniques addressed different data quality issues, and their effectiveness depended on the characteristics of the variables.
+
+Mean imputation provides a simple approach for replacing missing numerical values, while median imputation is less sensitive to extreme observations. Mode imputation is particularly useful for categorical variables.
+
+The IQR and Z-Score methods provided different approaches to identifying potential outliers. The IQR method is less sensitive to extreme values, whereas the Z-Score method measures the distance of an observation from the mean in standard deviation units.
+
+Logarithmic transformation demonstrated the greatest reduction in skewness among the evaluated transformations. The skewness of average glucose level decreased from 1.5723 to 0.8828, while BMI skewness decreased from 1.0882 to approximately -0.0022.
+
+Unlike logarithmic and square root transformations, the three feature scaling methods preserved the original distribution shapes and skewness values. Min-Max Normalization provided a common numerical range, Z-Score Standardization standardized the mean and standard deviation, and Decimal Scaling reduced the magnitude of numerical values.
+
+These findings demonstrate that no single preprocessing technique addresses all data quality issues. Each technique serves a specific purpose and should be selected according to the characteristics of the data and the intended analysis.
+
+## 12.4 Impact on Data Quality
+
+The preprocessing procedures improved several aspects of data quality, including completeness, consistency, numerical comparability, and suitability for further analysis.
+
+Missing value treatment improved data completeness, while categorical encoding provided numerical representations of categorical information. Data transformation reduced skewness in selected numerical variables, and feature scaling addressed differences in numerical measurement scales.
+
+The validation results demonstrated that the original observations were preserved during the transformation and scaling experiments. In addition, the newly generated scaled variables contained no missing or non-finite values.
+
+The feature scaling experiment increased the number of variables from 12 to 21 by adding nine scaled features while maintaining all 5,110 observations.
+
+Overall, the preprocessing procedures produced several validated representations of the dataset that can support further statistical analysis and future machine learning applications.
+
+## 12.5 Limitations and Considerations
+
+Although the preprocessing procedures improved several aspects of data quality, some limitations should be considered.
+
+- Imputation methods estimate missing values and may affect the original statistical properties of the data.
+- Unknown smoking status values represent unavailable information, and their true categories cannot be determined with certainty.
+- Potential outliers in healthcare data may represent valid observations rather than measurement errors. Therefore, outlier treatment should be performed carefully.
+- Min-Max Normalization and Z-Score Standardization can be influenced by extreme observations.
+- Feature scaling does not remove outliers or correct skewness.
+- Discretization may result in a loss of detailed numerical information.
+- Retaining multiple transformed and scaled versions of the same variable may introduce redundant information in future machine learning models.
+
+For future predictive modeling, appropriate preprocessing parameters should be estimated using the training dataset only to prevent data leakage. Feature selection should also be performed to determine which representations are most suitable for the selected model.
+
+This project focused on data preprocessing and exploratory data analysis rather than predictive model development. Therefore, the impact of the preprocessing techniques on predictive accuracy was not evaluated.
+
+# 13. Conclusion
+
+This project focused on exploratory data analysis and the application of various data preprocessing techniques to the Stroke Prediction dataset. The main objective was to identify data quality issues, evaluate appropriate preprocessing methods, and improve the suitability of the dataset for further analysis.
+
+The initial analysis identified missing BMI values, unknown smoking status information, potential outliers, skewed numerical distributions, and differences in numerical measurement scales.
+
+Several preprocessing techniques were implemented and evaluated, including missing value imputation, duplicate detection, outlier detection and treatment, categorical encoding, data transformation, discretization, normalization, and standardization.
+
+The results demonstrated that each preprocessing technique addressed a specific aspect of data quality. Missing value imputation improved data completeness, categorical encoding provided numerical representations of categorical information, and logarithmic transformation reduced skewness in selected numerical variables. Feature scaling improved numerical comparability while preserving the original distribution shapes.
+
+The validation procedures confirmed that the transformation and scaling experiments preserved all 5,110 observations, patient identifiers, and the target variable. The newly generated scaled features contained no missing or non-finite values.
+
+Overall, the project achieved its main objectives by identifying data quality issues and producing validated representations of the dataset through appropriate preprocessing techniques. The findings emphasize the importance of understanding data characteristics before selecting preprocessing methods.
+
+Future work could extend this project by selecting suitable preprocessing techniques, developing machine learning models for stroke prediction, addressing class imbalance, and evaluating the impact of different preprocessing strategies on model performance.
+
+# 14. References
+
+Fedesoriano. (n.d.). *Stroke prediction dataset* [Data set]. Kaggle. https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset
+
+Han, J., Kamber, M., & Pei, J. (2012). *Data mining: Concepts and techniques* (3rd ed.). Morgan Kaufmann.
+
+Kuhn, M., & Johnson, K. (2019). *Feature engineering and selection: A practical approach for predictive models*. CRC Press. https://www.feat.engineering/
+
+R Core Team. (n.d.). *R: A language and environment for statistical computing* [Computer software]. R Foundation for Statistical Computing. https://www.r-project.org/
+
+Tukey, J. W. (1977). *Exploratory data analysis*. Addison-Wesley.
+
+Wickham, H. (2014). Tidy data. *Journal of Statistical Software, 59*(10), 1–23. https://doi.org/10.18637/jss.v059.i10
+
+Wickham, H. (2016). *ggplot2: Elegant graphics for data analysis* (2nd ed.). Springer. https://doi.org/10.1007/978-3-319-24277-4
+
+Wickham, H., Averick, M., Bryan, J., Chang, W., McGowan, L. D., François, R., Grolemund, G., Hayes, A., Henry, L., Hester, J., Kuhn, M., Pedersen, T. L., Miller, E., Bache, S. M., Müller, K., Ooms, J., Robinson, D., Seidel, D. P., Spinu, V., ... Yutani, H. (2019). Welcome to the tidyverse. *Journal of Open Source Software, 4*(43), 1686. https://doi.org/10.21105/joss.01686
+
+Wickham, H., Çetinkaya-Rundel, M., & Grolemund, G. (2023). *R for data science: Import, tidy, transform, visualize, and model data* (2nd ed.). O'Reilly Media. https://r4ds.hadley.nz/
+
+Xie, Y., Allaire, J. J., & Grolemund, G. (2018). *R Markdown: The definitive guide*. Chapman and Hall/CRC. https://bookdown.org/yihui/rmarkdown/
